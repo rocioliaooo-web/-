@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>贪吃蛇</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #f5f0e8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      font-family: -apple-system, sans-serif;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 400;
+      color: #888;
+      margin-bottom: 16px;
+      letter-spacing: 4px;
+    }
+
+    canvas {
+      background: #eee9de;
+      border-radius: 8px;
+    }
+
+    #info {
+      margin-top: 16px;
+      color: #aaa;
+      font-size: 13px;
+      display: flex;
+      gap: 32px;
+    }
+
+    #score-val {
+      color: #555;
+      font-weight: 500;
+    }
+
+    #msg {
+      position: absolute;
+      font-size: 18px;
+      color: #555;
+      letter-spacing: 2px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<h1>贪吃蛇</h1>
+<div style="position:relative; display:flex; align-items:center; justify-content:center;">
+  <canvas id="c" width="400" height="400"></canvas>
+  <div id="msg">按空格键开始</div>
+</div>
+<div id="info">
+  <span>得分：<span id="score-val">0</span></span>
+  <span>方向键 / WASD 控制</span>
+</div>
+
+<script>
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const msg = document.getElementById('msg');
+  const scoreEl = document.getElementById('score-val');
+
+  const SIZE = 20;
+  const COLS = canvas.width / SIZE;
+  const ROWS = canvas.height / SIZE;
+
+  let snake, dir, nextDir, food, score, loop, running;
+
+  function init() {
+    snake = [
+      { x: 10, y: 10 },
+      { x: 9,  y: 10 },
+      { x: 8,  y: 10 },
+    ];
+    dir = { x: 1, y: 0 };
+    nextDir = { x: 1, y: 0 };
+    score = 0;
+    scoreEl.textContent = 0;
+    placeFood();
+    msg.style.display = 'flex';
+    msg.textContent = '按空格键开始';
+    running = false;
+    draw();
+  }
+
+  function placeFood() {
+    let pos;
+    do {
+      pos = {
+        x: Math.floor(Math.random() * COLS),
+        y: Math.floor(Math.random() * ROWS),
+      };
+    } while (snake.some(s => s.x === pos.x && s.y === pos.y));
+    food = pos;
+  }
+
+  function step() {
+    dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    // 撞墙
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+      gameOver(); return;
+    }
+    // 撞自己
+    if (snake.some(s => s.x === head.x && s.y === head.y)) {
+      gameOver(); return;
+    }
+
+    snake.unshift(head);
+
+    if (head.x === food.x && head.y === food.y) {
+      score++;
+      scoreEl.textContent = score;
+      placeFood();
+    } else {
+      snake.pop();
+    }
+
+    draw();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 食物
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath();
+    ctx.arc(
+      food.x * SIZE + SIZE / 2,
+      food.y * SIZE + SIZE / 2,
+      SIZE / 2 - 2, 0, Math.PI * 2
+    );
+    ctx.fill();
+
+    // 蛇身
+    snake.forEach((s, i) => {
+      ctx.fillStyle = i === 0 ? '#3a3a3a' : '#6b6b6b';
+      const r = 4;
+      const x = s.x * SIZE + 1;
+      const y = s.y * SIZE + 1;
+      const w = SIZE - 2;
+      const h = SIZE - 2;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
+
+  function gameOver() {
+    clearInterval(loop);
+    running = false;
+    msg.style.display = 'flex';
+    msg.textContent = `游戏结束！得分 ${score}　按空格重来`;
+  }
+
+  function start() {
+    msg.style.display = 'none';
+    running = true;
+    clearInterval(loop);
+    loop = setInterval(step, 120);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      if (!running) {
+        if (msg.textContent.includes('重来')) init();
+        start();
+      }
+      return;
+    }
+    const map = {
+      ArrowUp:    { x: 0, y: -1 }, w: { x: 0, y: -1 },
+      ArrowDown:  { x: 0, y:  1 }, s: { x: 0, y:  1 },
+      ArrowLeft:  { x: -1, y: 0 }, a: { x: -1, y: 0 },
+      ArrowRight: { x: 1,  y: 0 }, d: { x: 1,  y: 0 },
+    };
+    const key = e.key === 'ArrowUp' ? 'ArrowUp'
+              : e.key === 'ArrowDown' ? 'ArrowDown'
+              : e.key === 'ArrowLeft' ? 'ArrowLeft'
+              : e.key === 'ArrowRight' ? 'ArrowRight'
+              : e.key.toLowerCase();
+    const d = map[key];
+    if (!d) return;
+    // 不能反向
+    if (d.x === -dir.x && d.y === -dir.y) return;
+    nextDir = d;
+    e.preventDefault();
+  });
+
+  init();
+</script>
+</body>
+</html>
